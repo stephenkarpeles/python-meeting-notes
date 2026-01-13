@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Notes Summarizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-align: center;
+        }
+        
+        .input-section {
+            margin-bottom: 30px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 10px;
+            color: #555;
+            font-weight: 600;
+        }
+        
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .button-container {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .word-count {
+            color: #888;
+            font-size: 14px;
+        }
+        
+        .output-section {
+            margin-top: 30px;
+        }
+        
+        .output-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+        
+        .summary-item {
+            margin-bottom: 25px;
+        }
+        
+        .summary-item h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 8px;
+        }
+        
+        .summary-item ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .summary-item li {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+        
+        .summary-item.empty {
+            color: #999;
+            font-style: italic;
+        }
+        
+        .title-output {
+            font-size: 1.4em;
+            font-weight: 600;
+            color: #333;
+            padding: 15px;
+            background: #f0f4ff;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #667eea;
+            padding: 20px;
+        }
+        
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #c33;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Meeting Notes Summarizer</h1>
+        
+        <div class="input-section">
+            <label for="notes-input">Paste your messy meeting notes:</label>
+            <textarea id="notes-input" placeholder="Enter your meeting notes here...&#10;&#10;Example:&#10;- Discussed Q4 goals&#10;- Need to review budget by Friday&#10;- What's the timeline for the new feature?&#10;- Team alignment on priorities"></textarea>
+        </div>
+        
+        <div class="button-container">
+            <button id="summarize-btn" onclick="summarize()">Summarize</button>
+            <span class="word-count" id="word-count">0 words</span>
+        </div>
+        
+        <div id="output" class="output-section" style="display: none;">
+            <h2>Summary</h2>
+            <div id="summary-content"></div>
+        </div>
+        
+        <div id="loading" class="loading" style="display: none;">
+            Processing...
+        </div>
+        
+        <div id="error" class="error" style="display: none;"></div>
+    </div>
+    
+    <script>
+        const textarea = document.getElementById('notes-input');
+        const wordCount = document.getElementById('word-count');
+        const summarizeBtn = document.getElementById('summarize-btn');
+        const output = document.getElementById('output');
+        const summaryContent = document.getElementById('summary-content');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        
+        // Update word count as user types
+        textarea.addEventListener('input', () => {
+            const text = textarea.value;
+            const count = text.trim() ? text.trim().split(/\s+/).length : 0;
+            wordCount.textContent = `${count} word${count !== 1 ? 's' : ''}`;
+        });
+        
+        async function summarize() {
+            const text = textarea.value.trim();
+            
+            if (!text) {
+                error.textContent = 'Please enter some notes to summarize.';
+                error.style.display = 'block';
+                return;
+            }
+            
+            // Hide previous output/error
+            output.style.display = 'none';
+            error.style.display = 'none';
+            loading.style.display = 'block';
+            summarizeBtn.disabled = true;
+            
+            try {
+                // Determine API endpoint
+                const apiUrl = '/api/summarize';
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                // Display results
+                displaySummary(data);
+                loading.style.display = 'none';
+                output.style.display = 'block';
+                
+            } catch (err) {
+                console.error('Error:', err);
+                error.textContent = `Error: ${err.message}`;
+                error.style.display = 'block';
+                loading.style.display = 'none';
+            } finally {
+                summarizeBtn.disabled = false;
+            }
+        }
+        
+        function displaySummary(data) {
+            let html = '';
+            
+            // Title
+            html += `<div class="summary-item">
+                <h3>Title</h3>
+                <div class="title-output">${data.title || 'No title generated'}</div>
+            </div>`;
+            
+            // Key Points
+            html += `<div class="summary-item">
+                <h3>Key Points</h3>
+                ${data.key_points && data.key_points.length > 0 
+                    ? `<ul>${data.key_points.map(point => `<li>${escapeHtml(point)}</li>`).join('')}</ul>`
+                    : '<div class="empty">No key points identified</div>'}
+            </div>`;
+            
+            // Action Items
+            html += `<div class="summary-item">
+                <h3>Action Items</h3>
+                ${data.action_items && data.action_items.length > 0
+                    ? `<ul>${data.action_items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+                    : '<div class="empty">No action items identified</div>'}
+            </div>`;
+            
+            // Questions
+            html += `<div class="summary-item">
+                <h3>Questions</h3>
+                ${data.questions && data.questions.length > 0
+                    ? `<ul>${data.questions.map(question => `<li>${escapeHtml(question)}</li>`).join('')}</ul>`
+                    : '<div class="empty">No questions identified</div>'}
+            </div>`;
+            
+            // Word count
+            html += `<div class="summary-item">
+                <div style="text-align: right; color: #888; font-size: 0.9em;">
+                    Total words: ${data.word_count || 0}
+                </div>
+            </div>`;
+            
+            summaryContent.innerHTML = html;
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Allow Enter+Ctrl/Cmd to submit
+        textarea.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                summarize();
+            }
+        });
+    </script>
+</body>
+</html>
+
