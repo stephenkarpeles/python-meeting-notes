@@ -169,7 +169,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>📝 Meeting Notes Summarizer</h1>
+        <h1>Meeting Notes Summarizer</h1>
         
         <div class="input-section">
             <label for="notes-input">Paste your messy meeting notes:</label>
@@ -218,14 +218,12 @@
                 return;
             }
             
-            // Hide previous output/error
             output.style.display = 'none';
             error.style.display = 'none';
             loading.style.display = 'block';
             summarizeBtn.disabled = true;
             
             try {
-                // Determine API endpoint
                 const apiUrl = '/api/summarize';
                 
                 const response = await fetch(apiUrl, {
